@@ -20,6 +20,11 @@ public final class MiniGridBlock extends BlockWithEntity {
     }
 
     @Override
+    protected net.minecraft.util.Identifier getCodec() {
+        return null;
+    }
+
+    @Override
     public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         return new MiniGridBlockEntity(pos, state);
     }
