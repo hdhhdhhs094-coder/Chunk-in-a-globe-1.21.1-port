@@ -1,6 +1,7 @@
 package com.hdhhdhhs094coder.chunkinaglobe.world;
 
 import com.hdhhdhhs094coder.chunkinaglobe.ChunkInAGlobe;
+import com.hdhhdhhs094coder.chunkinaglobe.GlobeConfig;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -8,6 +9,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -15,6 +17,9 @@ import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Collection;
+import java.util.Collections;
 
 /**
  * Tracks every globe and keeps the chunks of globes in use force-loaded.
@@ -37,16 +42,17 @@ public final class GlobeManager extends PersistentState {
         PersistentState.Type<GlobeManager> type = new PersistentState.Type<>(
                 () -> new GlobeManager(overworld),
                 (nbt, registries) -> fromNbt(overworld, nbt),
-                null);
+                null); // Fabric API accepts a null DataFixTypes
         return overworld.getPersistentStateManager().getOrCreate(type, SAVE_KEY);
     }
 
+    /** Creates a globe with the room size currently set in the config. */
     public Globe getNextGlobe() {
         int nextId = 0;
         for (int id : globes.keySet()) {
             nextId = Math.max(nextId, id + 1);
         }
-        Globe globe = new Globe(nextId);
+        Globe globe = new Globe(nextId, GlobeConfig.roomSize());
         globes.put(nextId, globe);
         markDirty();
         return globe;
@@ -60,7 +66,7 @@ public final class GlobeManager extends PersistentState {
 
     /**
      * Returns the globe with this id, recreating its record if it is missing
-     * (for example a globe item carried over from another save).
+     * (for example a globe item carried over from another save, or a deleted globe).
      */
     public Globe getOrCreateGlobe(int id) {
         if (id < 0) {
@@ -68,11 +74,29 @@ public final class GlobeManager extends PersistentState {
         }
         Globe globe = globes.get(id);
         if (globe == null) {
-            globe = new Globe(id);
+            globe = new Globe(id, GlobeConfig.roomSize());
             globes.put(id, globe);
             markDirty();
         }
         return globe;
+    }
+
+    public Collection<Globe> getGlobes() {
+        return Collections.unmodifiableCollection(globes.values());
+    }
+
+    public boolean isTicking(int id) {
+        return tickingGlobes.containsKey(id);
+    }
+
+    /** Forgets a globe. The caller clears its room. */
+    public void removeGlobe(int id) {
+        if (tickingGlobes.containsKey(id)) {
+            setForced(id, false);
+            tickingGlobes.remove(id);
+        }
+        globes.remove(id);
+        markDirty();
     }
 
     public void tick() {
@@ -112,7 +136,12 @@ public final class GlobeManager extends PersistentState {
         for (String key : globesTag.getKeys()) {
             try {
                 int id = Integer.parseInt(key);
-                manager.globes.put(id, new Globe(id));
+                NbtCompound globeTag = globesTag.getCompound(key);
+                // Globes saved before room sizes existed are the original 15 blocks.
+                int size = globeTag.contains("size", NbtElement.INT_TYPE)
+                        ? GlobeConfig.sanitizeRoomSize(globeTag.getInt("size"))
+                        : GlobeConfig.DEFAULT_ROOM_SIZE;
+                manager.globes.put(id, new Globe(id, size));
             } catch (NumberFormatException ignored) {
             }
         }
@@ -130,8 +159,10 @@ public final class GlobeManager extends PersistentState {
     @Override
     public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         NbtCompound globesTag = new NbtCompound();
-        for (int id : globes.keySet()) {
-            globesTag.put(Integer.toString(id), new NbtCompound());
+        for (Globe globe : globes.values()) {
+            NbtCompound globeTag = new NbtCompound();
+            globeTag.putInt("size", globe.getRoomSize());
+            globesTag.put(Integer.toString(globe.getId()), globeTag);
         }
         nbt.put("globes", globesTag);
 
@@ -145,11 +176,13 @@ public final class GlobeManager extends PersistentState {
 
     public static final class Globe {
         private final int id;
+        private final int roomSize;
         private final GlobeSection section = new GlobeSection();
         private final GlobeSection innerSection = new GlobeSection();
 
-        private Globe(int id) {
+        private Globe(int id, int roomSize) {
             this.id = id;
+            this.roomSize = roomSize;
         }
 
         static ChunkPos chunkPosOf(int id) {
@@ -160,6 +193,21 @@ public final class GlobeManager extends PersistentState {
             return id;
         }
 
+        /** Inner size of the room in blocks (15 for the original globes). */
+        public int getRoomSize() {
+            return roomSize;
+        }
+
+        /** Size of the room including its barrier walls. */
+        public int getShellSize() {
+            return roomSize + 2;
+        }
+
+        /** Offset of the exit globe from the shell corner on the x and z axes. */
+        public int getCenterOffset() {
+            return (roomSize + 1) / 2;
+        }
+
         public ChunkPos getChunkPos() {
             return chunkPosOf(id);
         }
@@ -168,6 +216,10 @@ public final class GlobeManager extends PersistentState {
         public BlockPos getGlobeLocation() {
             ChunkPos chunkPos = getChunkPos();
             return new BlockPos(chunkPos.getStartX(), 128, chunkPos.getStartZ());
+        }
+
+        public BlockPos getExitPos() {
+            return getGlobeLocation().add(getCenterOffset(), 0, getCenterOffset());
         }
 
         /**

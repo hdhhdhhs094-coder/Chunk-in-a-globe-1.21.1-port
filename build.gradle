@@ -10,6 +10,35 @@ base {
     archivesName = project.archives_base_name
 }
 
+sourceSets {
+    // Automated in-game tests, run on a headless server with `./gradlew runGametest`. Not shipped in the jar.
+    gametest {
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+}
+
+loom {
+    mods {
+        register('globedimension') {
+            sourceSet sourceSets.main
+        }
+        register('globedimension-gametest') {
+            sourceSet sourceSets.gametest
+        }
+    }
+    runs {
+        gametest {
+            server()
+            name = 'Game Test'
+            vmArg '-Dfabric-api.gametest'
+            vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest/junit.xml"
+            runDir 'build/gametest'
+            source sourceSets.gametest
+        }
+    }
+}
+
 repositories {
     mavenCentral()
 }

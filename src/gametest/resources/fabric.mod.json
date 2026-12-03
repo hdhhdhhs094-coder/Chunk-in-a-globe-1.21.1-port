@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "globedimension-gametest",
+  "version": "1.0.0",
+  "name": "Chunk In A Globe game tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "com.hdhhdhhs094coder.chunkinaglobe.test.GlobeGameTests"
+    ]
+  },
+  "depends": {
+    "globedimension": "*",
+    "fabric-gametest-api-v1": "*"
+  },
+  "mixins": [
+    "globedimension-gametest.mixins.json"
+  ]
+}

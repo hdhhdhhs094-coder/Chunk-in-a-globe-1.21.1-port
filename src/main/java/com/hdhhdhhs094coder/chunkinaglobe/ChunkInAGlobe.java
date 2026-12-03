@@ -8,6 +8,7 @@ import com.hdhhdhhs094coder.chunkinaglobe.network.GlobeNetworking;
 import com.hdhhdhhs094coder.chunkinaglobe.recipe.GlobeCraftingRecipe;
 import com.hdhhdhhs094coder.chunkinaglobe.world.GlobeManager;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -20,7 +21,6 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemGroup;
 import net.minecraft.item.Items;
-import net.minecraft.recipe.SpecialRecipeSerializer;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
@@ -63,8 +63,8 @@ public final class ChunkInAGlobe implements ModInitializer {
             Registries.BLOCK_ENTITY_TYPE, id("globe"),
             BlockEntityType.Builder.create(GlobeBlockEntity::new, GLOBE_BLOCK).build(null));
 
-    public static final SpecialRecipeSerializer<GlobeCraftingRecipe> GLOBE_CRAFTING = Registry.register(
-            Registries.RECIPE_SERIALIZER, id("globe_crafting"), new SpecialRecipeSerializer<>(GlobeCraftingRecipe::new));
+    public static final GlobeCraftingRecipe.Serializer GLOBE_CRAFTING = Registry.register(
+            Registries.RECIPE_SERIALIZER, id("globe_crafting"), new GlobeCraftingRecipe.Serializer());
 
     public static final ItemGroup GLOBE_ITEM_GROUP = Registry.register(Registries.ITEM_GROUP, id("globes"),
             FabricItemGroup.builder()
@@ -89,8 +89,10 @@ public final class ChunkInAGlobe implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        GlobeConfig.load();
         GlobeComponents.init();
         GlobeNetworking.register();
+        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> GlobeCommand.register(dispatcher));
 
         ServerTickEvents.END_WORLD_TICK.register(world -> {
             if (world.getRegistryKey() == World.OVERWORLD) {

@@ -175,9 +175,13 @@ public class GlobeBlockEntity extends BlockEntity {
         return returnDimType == null ? World.OVERWORLD : returnDimType;
     }
 
-    /** Lower corner of the area outside the globe that is shown from inside it. */
-    public BlockPos getInnerScanPos() {
-        return returnPos == null ? BlockPos.ORIGIN : returnPos.add(-8, -8, -8);
+    /**
+     * Lower corner of the area outside the globe that is shown from inside it: a room-sized cube
+     * centred on the globe that was used to enter.
+     */
+    public BlockPos getInnerScanPos(GlobeManager.Globe globe) {
+        int offset = globe.getCenterOffset();
+        return returnPos == null ? BlockPos.ORIGIN : returnPos.add(-offset, -offset, -offset);
     }
 
     public boolean isInner() {

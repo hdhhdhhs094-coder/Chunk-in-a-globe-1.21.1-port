@@ -3,7 +3,7 @@
 A port of [Chunk In A Globe](https://github.com/modmuss50/Chunk-In-A-Globe) by modmuss50 to
 **Minecraft 1.21.1** on **Fabric**. It also draws on the 1.20.1 fork by cnlimiter.
 
-A globe is a block holding a tiny world. Right-click it to step inside a 15×15×15 room. Everything
+A globe is a block holding a tiny world. Right-click it to step inside a room (15×15×15 by default). Everything
 you build in there shows up in miniature inside the globe, and from inside you can see the world
 around the globe, grown 16 times. Use the globe in the floor to go back.
 
@@ -17,6 +17,28 @@ B B B     B = three of the same block from #globedimension:base_blocks
 
 The bottom block becomes the globe's base. The base blocks are listed in
 `data/globedimension/tags/block/base_blocks.json`. Every globe variant is in the **Globes** creative tab.
+The recipe shows up in the recipe book (and REI/EMI) once you have glass.
+
+## Config
+
+`config/globedimension.json`:
+
+```json
+{ "room_size": 15 }
+```
+
+`room_size` is the inside size of new rooms: an odd number from 5 to 31. Existing rooms keep their size.
+
+## Commands
+
+For operators (permission level 2):
+
+| Command | What it does |
+| --- | --- |
+| `/globedimension list` | Lists every globe room |
+| `/globedimension info <id>` | Size, location and whether the room is loaded |
+| `/globedimension tp <id>` | Visits a room; its exit brings you back |
+| `/globedimension delete <id>` | Sends players inside home, empties the room and forgets the globe |
 
 ## Requirements
 
@@ -32,6 +54,12 @@ The bottom block becomes the globe's base. The base blocks are listed in
 ```
 
 The mod jar is written to `build/libs/chunk-in-a-globe-port-1.21.1-<version>.jar`.
+
+```sh
+./gradlew runGametest
+```
+
+runs the server-side game tests (recipe, entering and leaving, sync payloads, the delete command).
 
 ## Compatibility with older versions
 

@@ -21,7 +21,7 @@ public final class GlobeItemRenderer implements BuiltinItemRendererRegistry.Dyna
         GlobeBlockEntityRenderer.renderBase(baseBlock, matrices, vertexConsumers, light, overlay);
         Integer globeId = stack.get(GlobeComponents.GLOBE_ID);
         if (globeId != null) {
-            GlobeBlockEntityRenderer.renderGlobe(false, globeId, matrices, vertexConsumers, light);
+            GlobeBlockEntityRenderer.renderGlobe(false, globeId, 0F, matrices, vertexConsumers, light);
             GlobeSectionManagerClient.requestGlobeUpdate(globeId);
         }
     }

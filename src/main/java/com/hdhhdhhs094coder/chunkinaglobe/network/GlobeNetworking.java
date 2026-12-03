@@ -6,15 +6,17 @@ import com.hdhhdhhs094coder.chunkinaglobe.world.GlobeManager;
 import com.hdhhdhhs094coder.chunkinaglobe.world.GlobeSection;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /** Server side of globe syncing. Ported from {@code GlobeSectionManagerServer}. */
 public final class GlobeNetworking {
@@ -36,7 +38,10 @@ public final class GlobeNetworking {
         });
     }
 
-    /** Called every tick by a placed globe: blocks once a second, entities every tick. */
+    /**
+     * Called every tick by a placed globe. Blocks are rescanned once a second but only sent when they changed
+     * (or to players that have not had them yet); entities are sent every tick while there are any.
+     */
     public static void updateAndSyncToPlayers(GlobeBlockEntity blockEntity, boolean blocks) {
         if (!(blockEntity.getWorld() instanceof ServerWorld serverWorld) || blockEntity.getGlobeID() == -1) {
             return;
@@ -64,27 +69,36 @@ public final class GlobeNetworking {
         if (scanWorld == null) {
             return;
         }
-        BlockPos origin = inner ? blockEntity.getInnerScanPos() : globe.getGlobeLocation();
+        BlockPos origin = inner ? blockEntity.getInnerScanPos(globe) : globe.getGlobeLocation();
         GlobeSection section = globe.getSection(inner);
 
-        CustomPayload payload;
         if (blocks) {
-            section.buildBlockMap(scanWorld, origin);
-            payload = section.toBlocksPayload(globe.getId(), inner);
+            section.buildBlockMap(scanWorld, origin, globe.getRoomSize());
+            Set<UUID> nearbyIds = new HashSet<>();
+            nearbyPlayers.forEach(player -> nearbyIds.add(player.getUuid()));
+            section.retainSyncedPlayers(nearbyIds);
+            GlobeBlocksPayload payload = null;
+            for (ServerPlayerEntity player : nearbyPlayers) {
+                if (section.needsBlocks(player)) {
+                    if (payload == null) {
+                        payload = section.toBlocksPayload(globe.getId(), inner);
+                    }
+                    ServerPlayNetworking.send(player, payload);
+                }
+            }
         } else {
-            section.buildEntityList(scanWorld, origin);
+            section.buildEntityList(scanWorld, origin, globe.getRoomSize());
             if (section.getEntities().isEmpty()) {
                 return;
             }
-            payload = section.toEntitiesPayload(globe.getId(), inner, origin);
-        }
-
-        for (ServerPlayerEntity player : nearbyPlayers) {
-            ServerPlayNetworking.send(player, payload);
+            GlobeEntitiesPayload payload = section.toEntitiesPayload(globe.getId(), inner, origin);
+            for (ServerPlayerEntity player : nearbyPlayers) {
+                ServerPlayNetworking.send(player, payload);
+            }
         }
     }
 
-    /** Answers a client request for a globe the player is holding or seeing as an item. */
+    /** Answers a client request for a globe it is drawing as an item or inside another globe. */
     private static void syncToPlayer(ServerPlayerEntity player, int globeId) {
         if (globeId < 0) {
             return;
@@ -97,9 +111,10 @@ public final class GlobeNetworking {
 
         BlockPos origin = globe.getGlobeLocation();
         GlobeSection section = globe.getSection(false);
-        section.buildBlockMap(globeWorld, origin);
+        section.buildBlockMap(globeWorld, origin, globe.getRoomSize());
+        // The request path cannot tell whether the client still has the blocks, so it always sends them.
         ServerPlayNetworking.send(player, section.toBlocksPayload(globeId, false));
-        section.buildEntityList(globeWorld, origin);
+        section.buildEntityList(globeWorld, origin, globe.getRoomSize());
         ServerPlayNetworking.send(player, section.toEntitiesPayload(globeId, false, origin));
     }
 }

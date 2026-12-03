@@ -4,13 +4,19 @@ import com.hdhhdhhs094coder.chunkinaglobe.block.GlobeBlockItem;
 import com.hdhhdhhs094coder.chunkinaglobe.network.GlobeBlocksPayload;
 import com.hdhhdhhs094coder.chunkinaglobe.network.GlobeEntitiesPayload;
 import com.hdhhdhhs094coder.chunkinaglobe.network.GlobeUpdateRequestPayload;
+import com.hdhhdhhs094coder.chunkinaglobe.ChunkInAGlobe;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.resource.ResourceType;
+import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +34,7 @@ public final class GlobeSectionManagerClient {
     }
 
     private static ClientGlobeSection getOrCreate(int globeId, boolean inner) {
-        return (inner ? INNER_SECTIONS : SECTIONS).computeIfAbsent(globeId, id -> new ClientGlobeSection());
+        return (inner ? INNER_SECTIONS : SECTIONS).computeIfAbsent(globeId, id -> new ClientGlobeSection(inner));
     }
 
     public static void requestGlobeUpdate(int globeId) {
@@ -38,7 +44,7 @@ public final class GlobeSectionManagerClient {
     public static void register() {
         // Fabric runs play payload handlers on the client thread.
         ClientPlayNetworking.registerGlobalReceiver(GlobeBlocksPayload.ID, (payload, context) ->
-                getOrCreate(payload.globeId(), payload.inner()).setBlocks(payload.blocks()));
+                getOrCreate(payload.globeId(), payload.inner()).setBlocks(payload.roomSize(), payload.blocks()));
 
         ClientPlayNetworking.registerGlobalReceiver(GlobeEntitiesPayload.ID, (payload, context) -> {
             if (context.client().world != null) {
@@ -47,6 +53,19 @@ public final class GlobeSectionManagerClient {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(GlobeSectionManagerClient::tick);
+
+        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(
+                new SimpleSynchronousResourceReloadListener() {
+                    @Override
+                    public Identifier getFabricId() {
+                        return ChunkInAGlobe.id("globe_meshes");
+                    }
+
+                    @Override
+                    public void reload(ResourceManager manager) {
+                        ClientGlobeSection.onResourceReload();
+                    }
+                });
     }
 
     private static void tick(MinecraftClient client) {

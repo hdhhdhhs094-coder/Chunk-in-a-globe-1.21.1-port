@@ -4,11 +4,13 @@ import com.hdhhdhhs094coder.chunkinaglobe.network.GlobeBlocksPayload;
 import com.hdhhdhhs094coder.chunkinaglobe.network.GlobeEntitiesPayload;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -16,49 +18,95 @@ import net.minecraft.world.World;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
- * Server-side snapshot of the blocks and entities in a 17x17x17 globe.
+ * Server-side snapshot of the blocks and entities in one globe room (or the area around a globe).
  * The client half lives in {@code client.ClientGlobeSection}.
  */
 public final class GlobeSection {
-    public static final int GLOBE_SIZE = 17;
+    /**
+     * Rough caps on the NBT sent per update. Custom payloads to the client are limited to 1 MiB,
+     * and one oversized packet would disconnect every player near the globe.
+     */
+    private static final int ENTITY_DATA_BUDGET = 512 * 1024;
+    private static final int BLOCK_ENTITY_DATA_BUDGET = 256 * 1024;
 
     /** Player NBT keys a client needs to draw a player; everything else (ender chest, spawn point...) stays private. */
     private static final List<String> PLAYER_RENDER_KEYS = List.of(
             "Pos", "Motion", "Rotation", "OnGround", "FallFlying", "Health", "HurtTime", "DeathTime", "SelectedItemSlot");
 
-    /**
-     * Rough cap on the entity NBT sent per update. Custom payloads to the client are limited to 1 MiB,
-     * and one oversized packet would disconnect every player near the globe.
-     */
-    private static final int ENTITY_DATA_BUDGET = 512 * 1024;
-
-    private final List<GlobeBlocksPayload.Entry> blocks = new ArrayList<>();
+    private int roomSize;
+    private List<GlobeBlocksPayload.Entry> blocks = List.of();
     private final List<Entity> entities = new ArrayList<>();
 
-    public void buildBlockMap(World world, BlockPos origin) {
-        blocks.clear();
+    /** Players that already have the current {@link #blocks}; cleared whenever the blocks change. */
+    private final Set<UUID> syncedPlayers = new HashSet<>();
+
+    /**
+     * Scans the {@code roomSize}³ blocks inside the shell whose lower corner is {@code origin}.
+     *
+     * @return true if anything changed since the last scan
+     */
+    public boolean buildBlockMap(World world, BlockPos origin, int roomSize) {
+        List<GlobeBlocksPayload.Entry> scanned = new ArrayList<>();
+        int budget = BLOCK_ENTITY_DATA_BUDGET;
         BlockPos.Mutable mutable = new BlockPos.Mutable();
-        for (int x = 1; x < GLOBE_SIZE - 1; x++) {
-            for (int y = 1; y < GLOBE_SIZE - 1; y++) {
-                for (int z = 1; z < GLOBE_SIZE - 1; z++) {
+        for (int x = 1; x <= roomSize; x++) {
+            for (int y = 1; y <= roomSize; y++) {
+                for (int z = 1; z <= roomSize; z++) {
                     mutable.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
                     BlockState state = world.getBlockState(mutable);
-                    if (!state.isAir()) {
-                        blocks.add(new GlobeBlocksPayload.Entry(new BlockPos(x, y, z), state));
+                    if (state.isAir()) {
+                        continue;
                     }
+                    Optional<NbtCompound> data = Optional.empty();
+                    if (state.hasBlockEntity()) {
+                        BlockEntity blockEntity = world.getBlockEntity(mutable);
+                        if (blockEntity != null) {
+                            NbtCompound nbt = blockEntity.toInitialChunkDataNbt(world.getRegistryManager());
+                            int size = nbt.getSizeInBytes();
+                            if (!nbt.isEmpty() && size <= budget) {
+                                budget -= size;
+                                data = Optional.of(nbt);
+                            }
+                        }
+                    }
+                    scanned.add(new GlobeBlocksPayload.Entry(new BlockPos(x, y, z), state, data));
                 }
             }
         }
+        if (roomSize == this.roomSize && scanned.equals(blocks)) {
+            return false;
+        }
+        this.roomSize = roomSize;
+        this.blocks = List.copyOf(scanned);
+        syncedPlayers.clear();
+        return true;
     }
 
-    public void buildEntityList(World world, BlockPos origin) {
+    /**
+     * Forgets players that are no longer near the globe, so they get the blocks again when they come back
+     * (their client may have dropped its copy, for example after changing dimension).
+     */
+    public void retainSyncedPlayers(Set<UUID> nearby) {
+        syncedPlayers.retainAll(nearby);
+    }
+
+    /** True if this player has not been sent the current blocks yet; marks them as sent. */
+    public boolean needsBlocks(ServerPlayerEntity player) {
+        return syncedPlayers.add(player.getUuid());
+    }
+
+    public void buildEntityList(World world, BlockPos origin, int roomSize) {
         entities.clear();
+        int shell = roomSize + 2;
         Box box = new Box(origin.getX(), origin.getY(), origin.getZ(),
-                origin.getX() + GLOBE_SIZE, origin.getY() + GLOBE_SIZE, origin.getZ() + GLOBE_SIZE);
+                origin.getX() + shell, origin.getY() + shell, origin.getZ() + shell);
         for (Entity entity : world.getOtherEntities(null, box)) {
             if (entities.size() >= GlobeEntitiesPayload.MAX_ENTITIES) {
                 break;
@@ -72,7 +120,7 @@ public final class GlobeSection {
     }
 
     public GlobeBlocksPayload toBlocksPayload(int globeId, boolean inner) {
-        return new GlobeBlocksPayload(globeId, inner, List.copyOf(blocks));
+        return new GlobeBlocksPayload(globeId, inner, roomSize, blocks);
     }
 
     public GlobeEntitiesPayload toEntitiesPayload(int globeId, boolean inner, BlockPos origin) {

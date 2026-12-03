@@ -1,5 +1,13 @@
 {
   "itemGroup.globedimension.globes": "Globes",
   "block.globedimension.globe": "Globe",
-  "globedimension.block.error": "You cannot bend the space time continuum any more"
+  "globedimension.block.error": "You cannot bend the space time continuum any more",
+  "commands.globedimension.unknown": "There is no globe with id %s",
+  "commands.globedimension.no_dimension": "The globe dimension is missing; is the mod's data pack enabled?",
+  "commands.globedimension.list.empty": "There are no globes yet",
+  "commands.globedimension.list": "%s globe(s):",
+  "commands.globedimension.info": "Globe %s: room size %s, corner at %s, %s, %s (%s)",
+  "commands.globedimension.info.loaded": "loaded",
+  "commands.globedimension.info.unloaded": "not loaded",
+  "commands.globedimension.delete": "Deleted globe %s and emptied its room"
 }

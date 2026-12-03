@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.hdhhdhhs094coder.chunkinaglobe.test.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "TestServerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

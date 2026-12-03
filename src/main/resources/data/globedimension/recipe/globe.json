@@ -1,4 +1,24 @@
 {
   "type": "globedimension:globe_crafting",
-  "category": "misc"
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "G G",
+    "BBB"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "B": {
+      "tag": "globedimension:base_blocks"
+    }
+  },
+  "result": {
+    "id": "globedimension:globe",
+    "count": 1,
+    "components": {
+      "globedimension:base_block": "minecraft:oak_planks"
+    }
+  }
 }

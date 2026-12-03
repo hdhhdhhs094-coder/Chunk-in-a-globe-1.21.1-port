@@ -30,9 +30,8 @@ public final class GlobeTeleporter {
             return;
         }
         GlobeManager.Globe globe = GlobeManager.getInstance(globeWorld).getOrCreateGlobe(globeId);
-        BlockPos globePos = globe.getGlobeLocation();
-        BlockPos spawnPos = globePos.add(8, 1, 8);
-        buildGlobe(globeWorld, globePos, spawnPos, globeId, returnDimension, returnPos, baseBlock);
+        buildGlobe(globeWorld, globe, returnDimension, returnPos, baseBlock);
+        BlockPos spawnPos = globe.getExitPos().up();
 
         player.teleportTo(new TeleportTarget(globeWorld, Vec3d.ofBottomCenter(spawnPos), Vec3d.ZERO,
                 player.getYaw(), player.getPitch(), TeleportTarget.NO_OP));
@@ -53,9 +52,10 @@ public final class GlobeTeleporter {
         player.teleportTo(target);
     }
 
-    private static void buildGlobe(ServerWorld world, BlockPos globePos, BlockPos spawnPos, int globeId,
+    private static void buildGlobe(ServerWorld world, GlobeManager.Globe globe,
                                    RegistryKey<World> returnDimension, BlockPos returnPos, Block baseBlock) {
-        int max = GlobeSection.GLOBE_SIZE - 1;
+        BlockPos globePos = globe.getGlobeLocation();
+        int max = globe.getShellSize() - 1;
         BlockPos.Mutable mutable = new BlockPos.Mutable();
         for (int x = 0; x <= max; x++) {
             for (int y = 0; y <= max; y++) {
@@ -68,10 +68,10 @@ public final class GlobeTeleporter {
             }
         }
 
-        BlockPos exitPos = spawnPos.down();
+        BlockPos exitPos = globe.getExitPos();
         world.setBlockState(exitPos, ChunkInAGlobe.GLOBE_BLOCK.getDefaultState());
         if (world.getBlockEntity(exitPos) instanceof GlobeBlockEntity exit) {
-            exit.setGlobeID(globeId);
+            exit.setGlobeID(globe.getId());
             exit.setBaseBlock(baseBlock);
             if (returnPos != null && returnDimension != null) {
                 exit.setReturnPos(returnPos, returnDimension);
