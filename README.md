@@ -1,22 +1,55 @@
-# Pocket Builder
+# Chunk In A Globe Port 1.21.1
 
-A small Fabric mod for Minecraft 1.21.1 that lets you shrink and build at miniature scale.
+A port of [Chunk In A Globe](https://github.com/modmuss50/Chunk-In-A-Globe) by modmuss50 to
+**Minecraft 1.21.1** on **Fabric**. It also draws on the 1.20.1 fork by cnlimiter.
+
+A globe is a block holding a tiny world. Right-click it to step inside a 15×15×15 room. Everything
+you build in there shows up in miniature inside the globe, and from inside you can see the world
+around the globe, grown 16 times. Use the globe in the floor to go back.
+
+## Crafting
+
+```
+G G G
+G   G     G = Glass
+B B B     B = three of the same block from #globedimension:base_blocks
+```
+
+The bottom block becomes the globe's base. The base blocks are listed in
+`data/globedimension/tags/block/base_blocks.json`. Every globe variant is in the **Globes** creative tab.
+
+## Requirements
+
+- Minecraft 1.21.1
+- Fabric Loader 0.16.9 or newer
+- Fabric API
+- Java 21
 
 ## Build
 
-Requires Java 21. From the repository root, run:
-
 ```sh
-gradle build
+./gradlew build
 ```
 
-The compiled mod JAR is written to `build/libs/pocketbuilder-1.0.0.jar`.
+The mod jar is written to `build/libs/chunk-in-a-globe-port-1.21.1-<version>.jar`.
 
-## Features
+## Compatibility with older versions
 
-- Craft the Pocket Shrink Device with one Ender Pearl, two Copper Ingots, and one Redstone Dust.
-- Right-click the device to cycle between normal (1.0x), small (0.25x), and tiny (0.125x) scale.
-- While shrunk, use full-cube block items on a block face to place miniature blocks. Place additional blocks on a Mini Grid Block to fill its 4×4×4 cells.
-- Break a cell while shrunk to remove only that miniature block.
+The mod id is still `globedimension`, so globes in worlds from the original mod or the 1.20.1 fork
+keep their block and item ids. Their `base_block` and `globe_id` item NBT is read from
+`minecraft:custom_data` and moved into this port's data components when the globe is placed.
 
-The mod uses Fabric Loader and Fabric API and has no other runtime dependencies.
+## Changes from 1.20.1
+
+| Area | 1.20.1 | 1.21.1 port |
+| --- | --- | --- |
+| Item data | `base_block` / `globe_id` NBT tags | `globedimension:base_block` and `globedimension:globe_id` data components |
+| Networking | `Identifier` + `PacketByteBuf` packets | `CustomPayload` records with `PacketCodec`s |
+| Teleporting | `FabricDimensions.teleport` | `ServerPlayerEntity#teleportTo(TeleportTarget)` |
+| Dimension | custom void `ChunkGenerator` | data-pack dimension using vanilla `minecraft:flat` with no layers |
+| Item rendering | mixin into `BuiltinModelItemRenderer` | Fabric `BuiltinItemRendererRegistry` |
+| Recipe | `CraftingInventory` | `CraftingRecipeInput` |
+
+## License
+
+MIT. See [LICENSE](LICENSE). The original mod is © 2020 modmuss50.
