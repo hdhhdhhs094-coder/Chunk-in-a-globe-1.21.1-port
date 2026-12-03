@@ -1,5 +1,6 @@
 package com.hdhhdhhs094coder.pocketbuilder;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.BlockWithEntity;
@@ -15,13 +16,15 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShape;
 
 public final class MiniGridBlock extends BlockWithEntity {
+    public static final MapCodec<MiniGridBlock> CODEC = createCodec(MiniGridBlock::new);
+
     public MiniGridBlock(Settings settings) {
         super(settings);
     }
 
     @Override
-    protected net.minecraft.util.Identifier getCodec() {
-        return null;
+    protected MapCodec<? extends BlockWithEntity> getCodec() {
+        return CODEC;
     }
 
     @Override
