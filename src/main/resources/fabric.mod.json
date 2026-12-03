@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "pocketbuilder",
+  "version": "${version}",
+  "name": "Pocket Builder",
+  "description": "Shrink down and build miniature voxel structures.",
+  "authors": ["hdhhdhhs094-coder"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.hdhhdhhs094coder.pocketbuilder.PocketBuilder"],
+    "client": ["com.hdhhdhhs094coder.pocketbuilder.client.PocketBuilderClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.9",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
