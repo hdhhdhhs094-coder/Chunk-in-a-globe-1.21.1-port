@@ -1,18 +1,22 @@
 {
   "schemaVersion": 1,
-  "id": "pocketbuilder",
+  "id": "globedimension",
   "version": "${version}",
-  "name": "Pocket Builder",
-  "description": "Shrink down and build miniature voxel structures.",
-  "authors": ["hdhhdhhs094-coder"],
+  "name": "Chunk In A Globe Port 1.21.1",
+  "description": "A chunk in a globe that you can enter. Port of modmuss50's Chunk In A Globe to Minecraft 1.21.1.",
+  "authors": ["modmuss50"],
+  "contributors": ["cnlimiter", "hdhhdhhs094-coder"],
+  "license": "MIT",
+  "icon": "assets/globedimension/textures/blocks/portal.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.hdhhdhhs094coder.pocketbuilder.PocketBuilder"],
-    "client": ["com.hdhhdhhs094coder.pocketbuilder.client.PocketBuilderClient"]
+    "main": ["com.hdhhdhhs094coder.chunkinaglobe.ChunkInAGlobe"],
+    "client": ["com.hdhhdhhs094coder.chunkinaglobe.client.ChunkInAGlobeClient"]
   },
+  "mixins": ["globedimension.mixins.json"],
   "depends": {
     "fabricloader": ">=0.16.9",
-    "minecraft": "1.21.1",
+    "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*"
   }

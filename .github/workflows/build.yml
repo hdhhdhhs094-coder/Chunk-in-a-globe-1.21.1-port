@@ -15,15 +15,15 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.14.3'
       - name: Build mod
         run: gradle build
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: pocketbuilder
+          name: chunk-in-a-globe-port-1.21.1
           path: |
-            build/libs/pocketbuilder-*.jar
+            build/libs/chunk-in-a-globe-port-1.21.1-*.jar
             !build/libs/*-sources.jar
           if-no-files-found: error
           compression-level: 0
