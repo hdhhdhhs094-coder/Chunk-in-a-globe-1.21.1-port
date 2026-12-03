@@ -11,6 +11,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
@@ -53,7 +54,8 @@ public final class PocketBuilderEvents {
         if (!(world.getBlockEntity(pos) instanceof MiniGridBlockEntity grid)
                 || player.getAttributeValue(EntityAttributes.GENERIC_SCALE) >= 1.0) return ActionResult.PASS;
         if (world.isClient) return ActionResult.SUCCESS;
-        BlockHitResult ray = player.raycast(6.0, 0.0F, false);
+        HitResult hit = player.raycast(6.0, 0.0F, false);
+        if (!(hit instanceof BlockHitResult ray)) return ActionResult.SUCCESS;
         if (!ray.getBlockPos().equals(pos)) return ActionResult.SUCCESS;
         int[] cell = coords(ray.getPos(), pos);
         BlockState removed = grid.removeCell(cell[0], cell[1], cell[2]);
